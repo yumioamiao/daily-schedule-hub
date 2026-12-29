@@ -17,7 +17,7 @@ npm start
 
 Windows 下更方便：直接双击项目根目录的 **`启动日程中心.bat`**（或 `start.bat`）。若尚未安装依赖，脚本会自动执行 `npm install`。
 
-**绿色便携版（推荐，无需安装 Node.js）**：下载 GitHub Release 里的 `日程中心-v1.0.0-win32-x64.zip`，解压到任意文件夹，双击 **`日程中心.exe`** 即可直接使用（也可双击 `启动日程中心.bat`）。解压后请勿单独移动 `resources` 文件夹。便携版与源码版共用同一份用户数据 `%APPDATA%\daily-schedule-hub\schedule-data.json`，不会互相覆盖；若要用 MCP，需本机装有 Node.js，并把 MCP 配置中的路径指向解压目录下的 `resources\app\mcp-server.js`。
+**绿色便携版（推荐，无需安装 Node.js）**：下载 GitHub Release 里的 `daily-schedule-hub-v1.0.0-win32-x64.zip`，解压到任意文件夹，双击 **`日程中心.exe`** 即可直接使用（也可双击 `启动日程中心.bat`）。解压后请勿单独移动 `resources` 文件夹。便携版与源码版共用同一份用户数据 `%APPDATA%\daily-schedule-hub\schedule-data.json`，不会互相覆盖；若要用 MCP，需本机装有 Node.js，并把 MCP 配置中的路径指向解压目录下的 `resources\app\mcp-server.js`。
 
 关闭主窗口后程序会退到系统托盘，可从托盘图标重新打开；彻底退出请在托盘菜单选择「退出」。
 
