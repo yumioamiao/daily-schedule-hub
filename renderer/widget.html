@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>桌面卡片</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+      overflow: hidden;
+    }
+    button { cursor: pointer; border: none; background: none; font-family: inherit; }
+    [hidden] { display: none !important; }
+
+    /* ===== 标准版（原深色卡片） ===== */
+    body.standard {
+      background: rgba(28, 32, 48, .82); color: #fff; border-radius: 16px;
+      box-shadow: 0 12px 40px rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.09);
+    }
+    .head {
+      height: 48px; display: flex; align-items: center; gap: 9px; padding: 0 13px;
+      -webkit-app-region: drag; background: rgba(255,255,255,.06); border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    .head .dot { width: 8px; height: 8px; border-radius: 50%; background: #6d5efc; box-shadow: 0 0 8px #6d5efc; }
+    .head b { font-size: 13px; }
+    .head small { color: #a9b0c8; font-size: 11px; margin-left: auto; }
+    .head button { -webkit-app-region: no-drag; color: #a9b0c8; font-size: 18px; padding: 0 4px; }
+    .head button:hover { color: #fff; }
+    .std-body { height: calc(100% - 48px); overflow-y: auto; padding: 10px; }
+    .std-body::-webkit-scrollbar, .paper::-webkit-scrollbar { width: 5px; }
+    .std-body::-webkit-scrollbar-thumb, .paper::-webkit-scrollbar-thumb { background: rgba(150,140,120,.35); border-radius: 5px; }
+    .ev {
+      display: flex; gap: 10px; padding: 9px 10px; border-radius: 9px; margin-bottom: 7px;
+      background: rgba(255,255,255,.07); border-left: 3px solid #888; align-items: flex-start;
+    }
+    .ev.done { opacity: .5; }
+    .ev .time { width: 42px; flex: 0 0 42px; font-size: 12px; font-variant-numeric: tabular-nums; color: #c7cde0; padding-top: 1px; }
+    .ev .info { flex: 1; min-width: 0; }
+    .ev .info b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ev .info small { color: #9aa3bd; font-size: 11px; }
+    .ev button {
+      -webkit-app-region: no-drag; font-size: 11px; padding: 4px 7px; border-radius: 6px;
+      background: rgba(110, 231, 183, .18); color: #7ee7bb; border: 1px solid rgba(126,231,187,.35);
+    }
+    .ev button:hover { background: rgba(110,231,183,.3); }
+    .ev button.ok { background: rgba(255,255,255,.1); color: #c7cde0; border-color: rgba(255,255,255,.15); }
+    .empty { text-align: center; color: #9aa3bd; font-size: 12px; padding: 36px 10px; line-height: 1.8; }
+
+    /* ===== 凝练版（纸感时间卡） ===== */
+    body.compact {
+      background: #fbf7ee; color: #6b5a49; border-radius: 18px;
+      border: 2px dashed #e6d9c4; box-shadow: 0 14px 40px rgba(90,70,40,.24);
+      padding: 10px;
+    }
+    .compact-wrap { height: 100%; display: flex; gap: 6px; }
+    .paper { flex: 1; min-width: 0; overflow-y: auto; padding: 4px 6px 8px 4px; }
+    .c-head { display: flex; align-items: flex-start; gap: 10px; -webkit-app-region: drag; padding: 2px 2px 8px; }
+    .c-head .clock { font-size: 42px; font-weight: 800; letter-spacing: 1px; line-height: 1; color: #5d4d3e; font-variant-numeric: tabular-nums; }
+    .c-head .dbox { padding-top: 4px; }
+    .c-head .dbox b { display: block; font-size: 15px; color: #8a7361; }
+    .c-head .dbox small { font-size: 11px; color: #ab9a89; }
+    .c-head .x { margin-left: auto; -webkit-app-region: no-drag; color: #ab9a89; font-size: 16px; padding: 0 2px; }
+    .c-head .x:hover { color: #8a7361; }
+    .sec-title {
+      font-size: 11px; font-weight: 800; color: #a08b73; letter-spacing: 2px;
+      margin: 12px 0 8px; padding-bottom: 5px; border-bottom: 1px dashed #e3d7c3;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .sec-title span { color: #bba994; font-weight: 400; letter-spacing: 0; }
+    .c-row {
+      display: flex; align-items: center; gap: 8px; padding: 7px 3px;
+      border-bottom: 1px dashed #ece2d3; min-height: 30px;
+    }
+    .c-row .tm { width: 42px; flex: 0 0 42px; font-size: 11px; color: #a3917d; font-variant-numeric: tabular-nums; }
+    .c-row .box {
+      width: 15px; height: 15px; flex: 0 0 15px; border-radius: 5px;
+      border: 1.5px solid #cbb9a2; background: #fffdf8; color: #fff; font-size: 10px; line-height: 1;
+    }
+    .c-row .box.on { background: #c99b6b; border-color: #c99b6b; }
+    .c-row .box.off { border-style: dotted; opacity: .5; cursor: default; }
+    .c-row .tx { flex: 1; min-width: 0; font-size: 13px; color: #5d4d3e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .c-row.done .tx { text-decoration: line-through; color: #b6a794; }
+    .c-row .cdot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 7px; }
+    .c-empty { font-size: 11px; color: #b6a794; padding: 8px 2px; }
+    .c-add { display: flex; align-items: center; gap: 6px; margin-top: 14px; }
+    .c-add input {
+      flex: 1; min-width: 0; border: none; border-bottom: 1px dashed #d9c8b0;
+      background: transparent; font-size: 12px; color: #6b5a49; padding: 5px 2px; outline: none;
+    }
+    .c-add input:focus { border-bottom-color: #c99b6b; }
+    .c-add input::placeholder { color: #bcae9c; }
+    .c-foot { display: flex; justify-content: flex-end; margin-top: 14px; }
+    .c-foot button {
+      border: 1px solid #e0d2bd; background: #fffaf1; color: #a08b73;
+      border-radius: 16px; font-size: 11px; padding: 5px 11px;
+    }
+    .c-foot button:hover { background: #f7ead9; }
+    .rail { flex: 0 0 auto; display: flex; flex-direction: column; gap: 5px; -webkit-app-region: drag; overflow-y: auto; scrollbar-width: none; }
+    .rail::-webkit-scrollbar { display: none; }
+    .rail-group { display: flex; flex-direction: column; gap: 5px; flex: 0 0 auto; }
+    .rail button {
+      -webkit-app-region: no-drag;
+      font-size: 10px; letter-spacing: 1px; color: #9c8a76; background: #fffaf1;
+      border: 1px solid #e9dcc8; border-radius: 8px; padding: 6px 8px; white-space: nowrap;
+    }
+    .rail button:hover, .rail button.on { background: #f3e4cf; color: #8a6c4c; border-color: #dcc4a3; }
+    .rail button.view-on { background: #e7d2b5; color: #79583a; border-color: #c9a77f; font-weight: 700; }
+    .sop-card { border: 1px dashed #e3d7c3; border-radius: 10px; padding: 8px 9px; margin-bottom: 8px; background: #fffaf1; }
+    .sop-card b { font-size: 12px; }
+    .sop-kw { font-size: 10px; color: #a08b73; margin: 4px 0; }
+    .sop-body { font-size: 11px; color: #7a6955; white-space: pre-line; line-height: 1.6; }
+    .c-row select { font-size: 11px; color: #8a6c4c; border: 1px solid #e0d2bd; border-radius: 6px; background: #fffaf1; padding: 2px 3px; max-width: 72px; }
+    .c-numctrl { display: flex; align-items: center; gap: 3px; flex: 0 0 auto; }
+    .c-numctrl .step-btn { width: 22px; height: 24px; border-radius: 6px; border: 1px solid #e0d2bd; background: #fffaf1; color: #a08b73; font-size: 14px; line-height: 1; padding: 0; }
+    .c-numctrl .step-btn:hover { background: #f3e4cf; color: #79583a; }
+    .c-numctrl .num { width: 34px; border: 1px solid #e0d2bd; border-radius: 6px; background: #fffdf8; color: #6b5a49; padding: 3px 2px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .c-numctrl .num:focus { outline: 2px solid #f3e4cf; border-color: #c99b6b; }
+    .c-numctrl .unit { font-size: 10px; color: #ab9a89; min-width: 10px; }
+  </style>
+</head>
+<body class="standard">
+  <div id="std-view">
+    <div class="head">
+      <span class="dot"></span><b>今日日程</b><small id="date"></small>
+      <button id="close" title="关闭">×</button>
+    </div>
+    <div class="std-body" id="body"></div>
+  </div>
+
+  <div id="compact-view" hidden>
+    <div class="compact-wrap">
+      <div class="paper" id="paper">
+        <div class="c-head">
+          <div class="clock" id="clock">08:07</div>
+          <div class="dbox"><b id="c-week">周六</b><small id="c-date">12月19日</small></div>
+          <button class="x" id="close-compact" title="关闭">×</button>
+        </div>
+        <div class="sec-title" id="sec-events">日程 <span id="ev-count"></span></div>
+        <div id="c-events"></div>
+        <div class="sec-title" id="sec-todos">待办 <span id="td-count"></span></div>
+        <div id="c-todos"></div>
+        <div class="sec-title" id="sec-checkin" hidden>打卡 <span id="ci-count"></span></div>
+        <div id="c-checkins" hidden></div>
+        <div class="sec-title" id="sec-sops" hidden>SOP <span id="sop-count"></span></div>
+        <div id="c-sops" hidden></div>
+        <div class="c-add" id="c-add">
+          <input id="c-add-input" maxlength="80" placeholder="写点什么…">
+          <button class="box" id="c-add-btn" style="border-style:solid;color:#8a6c4c;font-size:13px">＋</button>
+        </div>
+        <div class="c-foot" id="c-foot"><button id="done-toggle">Done List 0</button></div>
+      </div>
+      <div class="rail" id="rail"></div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let data = null;
+    let compact = false;
+    let showDone = false;
+    let view = 'all'; // all / todo / checkin / sop
+
+    function pad(n){ return String(n).padStart(2,'0'); }
+    function today(){ const d=new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+    function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+    function cat(id){ return (data.categories||[]).find(c=>c.id===id)||{name:'',color:'#c8b49b'}; }
+    function parseDate(s){ const [y,m,d]=String(s).split('-').map(Number); return new Date(y,m-1,d); }
+    function occurs(e,date){
+      const r=e.repeat||{type:'none'};
+      if(!r.type||r.type==='none') return e.date===date;
+      if(date<e.date) return false;
+      if(r.until&&date>r.until) return false;
+      if(Array.isArray(r.excluded)&&r.excluded.includes(date)) return false;
+      const d=parseDate(date);
+      if(r.type==='daily') return true;
+      if(r.type==='weekly') return d.getDay()===parseDate(e.date).getDay();
+      if(r.type==='monthly') return d.getDate()===parseDate(e.date).getDate();
+      if(r.type==='custom') return (r.days||[]).includes(d.getDay());
+      return false;
+    }
+    function checked(e,date){ return e.date===date ? !!e.checkedIn : !!(e.checkins&&e.checkins[date]); }
+    function expand(date){
+      return (data.events||[]).filter(e=>occurs(e,date)).map(e=>{
+        const ov=e.timeOverrides&&e.timeOverrides[date];
+        return Object.assign({},e,{
+          _date:date, _virtual:e.date!==date, checkedIn:checked(e,date),
+          startTime:(ov&&ov.startTime)||e.startTime,
+          endTime:(ov&&ov.endTime)||e.endTime
+        });
+      }).sort((a,b)=>(a.startTime||'').localeCompare(b.startTime||''));
+    }
+    function save(){ return window.api.saveData(data); }
+
+    // 独立打卡项：与主界面同一套口径（布尔 / 数值）
+    function ciType(it){ return it && it.type==='numeric' ? 'numeric' : 'boolean'; }
+    function ciValueOn(it,date){
+      if(!it.checkins || !(date in it.checkins)) return null;
+      const raw=it.checkins[date];
+      if(typeof raw==='number') return raw;
+      if(raw && typeof raw==='object' && 'value' in raw) return Number(raw.value);
+      return raw ? 1 : null;
+    }
+    function ciIsDone(it,date){
+      if(ciType(it)==='boolean') return !!(it.checkins && it.checkins[date]);
+      const v=ciValueOn(it,date), t=Number(it.target);
+      if(v==null) return false;
+      if(!isFinite(t)) return v>0;
+      return (it.targetType||'atLeast')==='atMost' ? v<=t : v>=t;
+    }
+    function renderStandard(){
+      const t = today();
+      $('date').textContent = t.slice(5);
+      const list = expand(t);
+      $('body').innerHTML = list.length ? list.map(e=>{
+        const c = cat(e.categoryId);
+        const rp = e.repeat&&e.repeat.type&&e.repeat.type!=='none' ? ' · 重复' : '';
+        return `<div class="ev ${e.checkedIn?'done':''}" style="border-left-color:${esc(c.color)}">
+          <div class="time">${esc(e.startTime)}</div>
+          <div class="info"><b>${esc(e.title)}</b><small>${esc(c.name)}${rp}${e.video&&e.video.target?' · 有视频':''}</small></div>
+          <button data-id="${e.id}" data-date="${e._date}" class="${e.checkedIn?'ok':''}">${e.checkedIn?'✓':'打卡'}</button>
+        </div>`;
+      }).join('') : '<div class="empty">今天还没有日程<br>在主界面添加后会自动显示</div>';
+      $('body').querySelectorAll('button[data-id]').forEach(b=>{
+        b.onclick = async ()=>{
+          const ev = data.events.find(x=>x.id===b.dataset.id);
+          if(!ev) return;
+          const date = b.dataset.date;
+          if(ev.date===date){ ev.checkedIn=true; ev.checkedAt=new Date().toISOString(); }
+          else { if(!ev.checkins) ev.checkins={}; ev.checkins[date]=new Date().toISOString(); }
+          await save(); render();
+        };
+      });
+    }
+
+    async function toggleEventCheck(ev,date){
+      const was = ev.date===date ? !!ev.checkedIn : !!(ev.checkins&&ev.checkins[date]);
+      if(ev.date===date){ ev.checkedIn=!was; ev.checkedAt=ev.checkedIn?new Date().toISOString():null; }
+      else { if(!ev.checkins) ev.checkins={}; if(was) delete ev.checkins[date]; else ev.checkins[date]=new Date().toISOString(); }
+      await save(); render();
+    }
+    function bindEventChecks(root){
+      root.querySelectorAll('[data-ev]').forEach(b=>{
+        b.onclick = ()=>{
+          const ev = data.events.find(x=>x.id===b.dataset.ev);
+          if(ev) toggleEventCheck(ev, b.dataset.date);
+        };
+      });
+    }
+
+    function renderCompact(){
+      const now = new Date();
+      const t = today();
+      $('clock').textContent = pad(now.getHours())+':'+pad(now.getMinutes());
+      $('c-week').textContent = ['周日','周一','周二','周三','周四','周五','周六'][now.getDay()];
+      $('c-date').textContent = (now.getMonth()+1)+'月'+now.getDate()+'日';
+
+      const isAll=view==='all', isTodo=view==='todo', isCheckin=view==='checkin', isSop=view==='sop';
+      $('sec-events').hidden=!isAll; $('c-events').hidden=!isAll;
+      $('sec-todos').hidden=!(isAll||isTodo); $('c-todos').hidden=!(isAll||isTodo);
+      $('sec-checkin').hidden=!isCheckin; $('c-checkins').hidden=!isCheckin;
+      $('sec-sops').hidden=!isSop; $('c-sops').hidden=!isSop;
+      $('c-add').hidden=isCheckin||isSop; $('c-foot').hidden=!(isAll||isTodo);
+
+      const events = expand(t);
+      const todos = (data.todos||[]).filter(x=>x.date===t);
+      const undone = todos.filter(x=>!x.done);
+      const doneList = todos.filter(x=>x.done);
+
+      if(isAll){
+        $('ev-count').textContent = events.length+' 项';
+        $('c-events').innerHTML = events.length ? events.map(e=>{
+          const c = cat(e.categoryId);
+          const canCheck = e.needCheckin !== false;
+          return `<div class="c-row ${e.checkedIn?'done':''}">
+            <div class="tm">${esc((e.startTime||'').slice(0,5))}</div>
+            <button class="box ${e.checkedIn?'on':(canCheck?'':'off')}" ${canCheck?`data-ev="${e.id}" data-date="${e._date}"`:'disabled'}>${e.checkedIn?'✓':''}</button>
+            <div class="tx" title="${esc(e.title)}">${esc(e.title)}</div>
+            <span class="cdot" style="background:${esc(c.color)}"></span>
+          </div>`;
+        }).join('') : '<div class="c-empty">今天还没有日程</div>';
+        bindEventChecks($('c-events'));
+      }
+      if(isAll||isTodo){
+        $('td-count').textContent = undone.length+' 项';
+        $('done-toggle').textContent = 'Done List ' + doneList.length;
+        const shown = showDone ? todos : undone;
+        $('c-todos').innerHTML = shown.length ? shown.map(x=>{
+          const c = cat(x.categoryId);
+          return `<div class="c-row ${x.done?'done':''}">
+            <div class="tm"></div>
+            <button class="box ${x.done?'on':''}" data-td="${x.id}">${x.done?'✓':''}</button>
+            <div class="tx" title="${esc(x.title)}">${esc(x.title)}</div>
+            <span class="cdot" style="background:${esc(c.color)}"></span>
+          </div>`;
+        }).join('') : `<div class="c-empty">${showDone?'还没有已完成的待办':'待办都清空啦'}</div>`;
+        $('c-todos').querySelectorAll('[data-td]').forEach(b=>{
+          b.onclick = async ()=>{
+            const td = (data.todos||[]).find(x=>x.id===b.dataset.td);
+            if(!td) return;
+            td.done = !td.done;
+            await save(); render();
+          };
+        });
+      }
+      if(isCheckin){
+        const rows = [];
+        expand(t).filter(e=>e.needCheckin!==false).forEach(e=>{
+          const c = cat(e.categoryId);
+          rows.push(`<div class="c-row ${e.checkedIn?'done':''}">
+            <div class="tm">${esc((e.startTime||'').slice(0,5))}</div>
+            <button class="box ${e.checkedIn?'on':''}" data-ev="${e.id}" data-date="${e._date}">${e.checkedIn?'✓':''}</button>
+            <div class="tx" title="${esc(e.title)}">${esc(e.title)}</div>
+            <span class="cdot" style="background:${esc(c.color)}"></span>
+          </div>`);
+        });
+        (data.checkinItems||[]).filter(it=>occurs(it,t)).forEach(it=>{
+          const val = ciValueOn(it,t), done = ciIsDone(it,t), numeric = ciType(it)==='numeric';
+          const step = Math.max(1, Number(it.step)||1);
+          const ctrl = numeric
+            ? `<div class="c-numctrl">
+                <button class="step-btn" data-ci-step="${it.id}" data-date="${t}" data-step="-1" title="减一">−</button>
+                <input class="num" type="number" data-ci="${it.id}" data-date="${t}" value="${val==null?'':val}" step="${step}" placeholder="0" aria-label="数值">
+                <span class="unit">${esc(it.unit||'')}</span>
+                <button class="step-btn" data-ci-step="${it.id}" data-date="${t}" data-step="1" title="加一">＋</button>
+              </div>`
+            : `<button class="box ${done?'on':''}" data-ci-toggle="${it.id}" data-date="${t}">${done?'✓':''}</button>`;
+          const sub = numeric ? `目标 ${(it.targetType||'atLeast')==='atMost'?'≤':'≥'}${esc(it.target)}${esc(it.unit||'')}` : '是否完成型';
+          rows.push(`<div class="c-row ${done?'done':''}">
+            <div class="tm"></div>${ctrl}
+            <div class="tx" title="${esc(it.title)}">${esc(it.title)}<span style="color:#ab9a89;font-size:10px"> · ${sub}</span></div>
+          </div>`);
+        });
+        $('ci-count').textContent = rows.length+' 项';
+        $('c-checkins').innerHTML = rows.length ? rows.join('') : '<div class="c-empty">今天没有需要打卡的项目</div>';
+        bindEventChecks($('c-checkins'));
+        $('c-checkins').querySelectorAll('[data-ci-toggle]').forEach(b=>{
+          b.onclick = async ()=>{
+            const it = (data.checkinItems||[]).find(x=>x.id===b.dataset.ciToggle);
+            if(!it) return;
+            if(!it.checkins) it.checkins={};
+            const d = b.dataset.date;
+            if(it.checkins[d]) delete it.checkins[d]; else it.checkins[d]=new Date().toISOString();
+            await save(); render();
+          };
+        });
+        $('c-checkins').querySelectorAll('[data-ci-step]').forEach(b=>{
+          b.onclick = async ()=>{
+            const it = (data.checkinItems||[]).find(x=>x.id===b.dataset.ciStep);
+            if(!it) return;
+            const inp = b.parentElement.querySelector('[data-ci]');
+            const base = inp.value.trim()==='' ? 0 : Number(inp.value);
+            const step = Math.max(1, Number(it.step)||1);
+            if(!it.checkins) it.checkins={};
+            const d = b.dataset.date;
+            it.checkins[d] = Math.max(0, base + Number(b.dataset.step)*step);
+            await save(); render();
+          };
+        });
+        $('c-checkins').querySelectorAll('input[data-ci]').forEach(inp=>{
+          inp.onchange = async ()=>{
+            const it = (data.checkinItems||[]).find(x=>x.id===inp.dataset.ci);
+            if(!it) return;
+            if(!it.checkins) it.checkins={};
+            const d = inp.dataset.date;
+            if(inp.value.trim()==='') delete it.checkins[d]; else it.checkins[d]=Number(inp.value);
+            await save(); render();
+          };
+        });
+      }
+      if(isSop){
+        const sops = data.sops||[];
+        $('sop-count').textContent = sops.length+' 个';
+        $('c-sops').innerHTML = sops.length ? sops.map(s=>`<div class="sop-card">
+          <b>${esc(s.title)}</b>
+          <div class="sop-kw">关键词：${esc(s.keywords||'—')}</div>
+          <div class="sop-body">${esc(s.content||'')}</div>
+        </div>`).join('') : '<div class="c-empty">还没有 SOP</div>';
+      }
+    }
+
+    function renderRail(){
+      const rail = $('rail');
+      const views = [['all','日程'],['todo','待办'],['checkin','打卡'],['sop','SOP']];
+      rail.innerHTML = `<div class="rail-group">`
+        + views.map(v=>`<button data-v="${v[0]}" class="${view===v[0]?'view-on':''}" title="${v[1]}">${v[1]}</button>`).join('')
+        + `</div>`;
+      rail.querySelectorAll('[data-v]').forEach(b=>{
+        b.onclick = ()=>{ view = b.dataset.v; renderRail(); renderCompact(); };
+      });
+    }
+
+    async function addCompactTodo(){
+      const input = $('c-add-input');
+      const title = input.value.trim();
+      if(!title || !data) return;
+      if(!Array.isArray(data.todos)) data.todos=[];
+      data.todos.push({
+        id:'t_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),
+        title, date:today(), done:false, createdAt:new Date().toISOString(), note:''
+      });
+      input.value='';
+      await save(); render();
+    }
+
+    function render(){
+      if(!data) return;
+      document.body.className = compact ? 'compact' : 'standard';
+      $('std-view').hidden = compact;
+      $('compact-view').hidden = !compact;
+      if(compact){ renderCompact(); renderRail(); }
+      else renderStandard();
+    }
+
+    $('close').onclick = ()=>window.api.closeWidget();
+    $('close-compact').onclick = ()=>window.api.closeWidget();
+    $('c-add-btn').onclick = addCompactTodo;
+    $('c-add-input').onkeydown = (e)=>{ if(e.key==='Enter'){ e.preventDefault(); addCompactTodo(); } };
+    $('done-toggle').onclick = ()=>{ showDone=!showDone; renderCompact(); };
+    window.api.onDataChanged((d)=>{ data=d; compact=(d.settings&&d.settings.widgetStyle)==='compact'; render(); });
+    (async()=>{
+      data = await window.api.getData();
+      if(!Array.isArray(data.groups)) data.groups=[];
+      if(!Array.isArray(data.todos)) data.todos=[];
+      compact = (data.settings&&data.settings.widgetStyle)==='compact';
+      render();
+    })();
+    setInterval(()=>{ if(compact && data) renderCompact(); }, 30000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>日程提醒</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
+  body { background: #f4f6fb; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .rem-card {
+    width: 100%; max-width: 440px; background: #fff; border: 1px solid #e3e6f2;
+    border-radius: 16px; padding: 20px 24px 18px; box-shadow: 0 12px 36px rgba(55, 62, 110, .16);
+  }
+  .rem-kicker { font-size: 12px; font-weight: 700; letter-spacing: .5px; color: #4f46e5; margin-bottom: 9px; }
+  .rem-title { font-size: 20px; line-height: 1.4; color: #1f2438; margin: 0 0 10px; word-break: break-word; }
+  .rem-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: #6b7280; }
+  .rem-time { font-weight: 700; color: #374151; }
+  .rem-cat { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; color: #4f46e5; background: #eef0ff; }
+  .rem-note { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #f8f9fe; border: 1px solid #eceef8; font-size: 13px; line-height: 1.6; color: #4b5563; white-space: pre-wrap; word-break: break-word; }
+  .rem-question { margin-top: 16px; padding-top: 14px; border-top: 1px solid #eceef8; font-size: 13px; font-weight: 600; color: #374151; }
+  .rem-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .rem-actions button { font-size: 12px; font-weight: 600; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  .btn-ghost { background: #fff; color: #5b6478; border: 1px solid #d9ddeb; }
+  .btn-ghost:hover { background: #f5f6fc; }
+  .btn-primary { background: #4f46e5; color: #fff; border: 1px solid #4f46e5; }
+  .btn-primary:hover { background: #4338ca; }
+  .btn-warn { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+  .btn-warn:hover { background: #ffedd5; }
+  .btn-ok { background: #16a34a; color: #fff; border: 1px solid #16a34a; }
+  .btn-ok:hover { background: #15803d; }
+
+  .delay-panel { margin-top: 14px; padding: 13px 14px; border-radius: 12px; background: #f8f9ff; border: 1px solid #e4e7ff; }
+  .delay-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .delay-label { font-size: 13px; font-weight: 600; color: #374151; }
+  .delay-ctrl { display: inline-flex; align-items: center; border: 1px solid #d6d9ee; border-radius: 8px; overflow: hidden; background: #fff; }
+  .delay-ctrl button { width: 30px; height: 30px; border: 0; background: #fff; color: #4f46e5; font-size: 16px; font-weight: 700; cursor: pointer; }
+  .delay-ctrl button:hover { background: #eef0ff; }
+  .delay-ctrl input { width: 56px; height: 30px; border: 0; text-align: center; font-size: 14px; font-weight: 700; color: #1f2438; outline: none; }
+  .delay-unit { font-size: 12px; color: #6b7280; }
+  .delay-presets { display: flex; gap: 6px; margin-left: auto; }
+  .delay-presets button { font-size: 11px; font-weight: 600; padding: 5px 9px; border-radius: 999px; border: 1px solid #dadff2; background: #fff; color: #5b6478; cursor: pointer; }
+  .delay-presets button.active { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+  .delay-preview { margin-top: 10px; font-size: 12px; line-height: 1.7; color: #4b5563; }
+  .delay-preview b { color: #374151; }
+  .delay-preview .warn { color: #c2410c; font-weight: 600; }
+</style>
+</head>
+<body>
+  <div class="rem-card">
+    <div class="rem-kicker">⏰ 日程结束提醒</div>
+    <h1 class="rem-title" id="rem-title"></h1>
+    <div class="rem-meta">
+      <span class="rem-time" id="rem-time"></span>
+      <span class="rem-cat" id="rem-cat" hidden></span>
+    </div>
+    <div class="rem-note" id="rem-note" hidden></div>
+
+    <div id="ask-view">
+      <div class="rem-question">这项日程完成了吗？</div>
+      <div class="rem-actions">
+        <button type="button" class="btn-ghost" id="rem-media" hidden>打开媒体</button>
+        <button type="button" class="btn-ghost" id="rem-view">查看日程</button>
+        <button type="button" class="btn-ghost" id="rem-skip">暂不处理</button>
+        <button type="button" class="btn-warn" id="rem-delay">未完成，延时</button>
+        <button type="button" class="btn-ok" id="rem-done">已完成</button>
+      </div>
+    </div>
+
+    <div id="delay-view" hidden>
+      <div class="delay-panel">
+        <div class="delay-row">
+          <span class="delay-label">延时</span>
+          <span class="delay-ctrl">
+            <button type="button" id="delay-minus" title="减少1分钟">−</button>
+            <input type="number" id="delay-min" value="10" min="1" max="480" aria-label="延时分钟数">
+            <button type="button" id="delay-plus" title="增加1分钟">＋</button>
+          </span>
+          <span class="delay-unit">分钟</span>
+          <span class="delay-presets">
+            <button type="button" data-preset="5">5</button>
+            <button type="button" data-preset="10" class="active">10</button>
+            <button type="button" data-preset="15">15</button>
+            <button type="button" data-preset="30">30</button>
+          </span>
+        </div>
+        <div class="delay-preview" id="delay-preview"></div>
+      </div>
+      <div class="rem-actions">
+        <button type="button" class="btn-ghost" id="delay-back">返回</button>
+        <button type="button" class="btn-primary" id="delay-confirm">确认延时</button>
+      </div>
+    </div>
+  </div>
+<script>
+  let payload = null;
+
+  function toMin(s) {
+    const m = /^(\d{1,2}):(\d{2})/.exec(s || '');
+    return m ? (+m[1] * 60 + +m[2]) : -1;
+  }
+  function minToStr(m) {
+    m = Math.max(0, Math.min(1439, Math.round(m)));
+    return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  }
+  function computePlan(minutes) {
+    const curS = toMin(payload.startTime), curE = toMin(payload.endTime);
+    const newS = curS + minutes, newE = curE + minutes;
+    const others = (payload.dayEvents || [])
+      .filter(b => b.id !== payload.id && !b.parallel)
+      .map(b => ({ ...b, s: toMin(b.startTime), e: toMin(b.endTime) }))
+      .filter(b => b.s >= 0 && b.e > b.s && b.e > curS)
+      .sort((a, b) => a.s - b.s);
+    let occupiedEnd = newE;
+    const shifted = [], covered = [];
+    for (const b of others) {
+      if (b.s >= occupiedEnd) break;
+      if (b.e <= newS) continue;
+      if (b.s >= newS && b.e <= occupiedEnd) {
+        covered.push(b);
+        continue;
+      }
+      shifted.push({ ...b, from: b.s, to: occupiedEnd });
+      occupiedEnd += Math.max(5, b.e - b.s);
+    }
+    return { newS, newE, shifted, covered };
+  }
+  function refreshPreview() {
+    const input = document.getElementById('delay-min');
+    let minutes = Math.round(Number(input.value));
+    if (!isFinite(minutes) || minutes < 1) minutes = 1;
+    if (minutes > 480) minutes = 480;
+    document.querySelectorAll('.delay-presets button').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.preset) === minutes);
+    });
+    const plan = computePlan(minutes);
+    const parts = [`<b>延时后：${minToStr(plan.newS)} - ${minToStr(Math.min(1439, plan.newE))}</b>`];
+    if (plan.shifted.length) parts.push(`后续 ${plan.shifted.length} 项日程将顺延`);
+    if (plan.covered.length) {
+      parts.push(`<span class="warn">${plan.covered.length} 项会被完全覆盖，将询问是否取消：${plan.covered.map(b => b.title).join('、')}</span>`);
+    }
+    if (!plan.shifted.length && !plan.covered.length) parts.push('不影响后续日程');
+    document.getElementById('delay-preview').innerHTML = parts.join('<br>');
+  }
+  function setDelayView(show) {
+    document.getElementById('ask-view').hidden = show;
+    document.getElementById('delay-view').hidden = !show;
+    if (show) refreshPreview();
+  }
+  function setMinutes(v) {
+    const input = document.getElementById('delay-min');
+    input.value = Math.max(1, Math.min(480, Math.round(Number(v) || 10)));
+    refreshPreview();
+  }
+
+  window.api.onReminderData((p) => {
+    payload = p;
+    setDelayView(false);
+    document.getElementById('delay-min').value = 10;
+    document.getElementById('rem-title').textContent = p.title || '未命名日程';
+    document.getElementById('rem-time').textContent = `${p.date} ${p.startTime}${p.endTime ? ' - ' + p.endTime : ''}`;
+    const cat = document.getElementById('rem-cat');
+    cat.textContent = p.categoryName || '';
+    cat.hidden = !p.categoryName;
+    const note = document.getElementById('rem-note');
+    note.textContent = p.note || '';
+    note.hidden = !p.note;
+    document.getElementById('rem-media').hidden = !(p.video && p.video.target);
+  });
+
+  document.getElementById('rem-done').onclick = () => window.api.completeReminder();
+  document.getElementById('rem-skip').onclick = () => window.api.closeReminder();
+  document.getElementById('rem-delay').onclick = () => setDelayView(true);
+  document.getElementById('delay-back').onclick = () => setDelayView(false);
+  document.getElementById('delay-minus').onclick = () => setMinutes(Number(document.getElementById('delay-min').value) - 1);
+  document.getElementById('delay-plus').onclick = () => setMinutes(Number(document.getElementById('delay-min').value) + 1);
+  document.getElementById('delay-min').oninput = refreshPreview;
+  document.querySelectorAll('.delay-presets button').forEach(btn => {
+    btn.onclick = () => setMinutes(Number(btn.dataset.preset));
+  });
+  document.getElementById('delay-confirm').onclick = () => {
+    let minutes = Math.round(Number(document.getElementById('delay-min').value));
+    if (!isFinite(minutes) || minutes < 1) minutes = 10;
+    window.api.snoozeReminder(Math.min(480, minutes));
+  };
+  document.getElementById('rem-view').onclick = async () => {
+    await window.api.showMainWindow();
+    window.api.closeReminder();
+  };
+  document.getElementById('rem-media').onclick = async () => {
+    if (payload && payload.video && payload.video.target) {
+      await window.api.openReminderVideo(payload.video.target, payload.video.kind);
+    }
+    window.api.closeReminder();
+  };
+</script>
+</body>
+</html>

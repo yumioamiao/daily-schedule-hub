@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>提示音播放</title>
+</head>
+<body style="margin:0;background:transparent;overflow:hidden">
+<audio id="snd" preload="auto"></audio>
+<script>
+  const audio = document.getElementById('snd');
+  window.api.onSoundPlay((src) => {
+    try {
+      audio.pause();
+      audio.src = src;
+      audio.currentTime = 0;
+      const p = audio.play();
+      if (p && p.catch) p.catch(() => {});
+    } catch (err) { /* 静默忽略播放失败 */ }
+  });
+</script>
+</body>
+</html>

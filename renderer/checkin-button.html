@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>桌面打卡</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: transparent; overflow: hidden; }
+    body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; -webkit-user-select: none; }
+    .fab {
+      position: absolute; top: 4px; right: 4px; width: 84px; height: 84px; border-radius: 50%;
+      background: linear-gradient(135deg, #6d5efc, #4f46e5); color: #fff; border: 3px solid rgba(255,255,255,.9);
+      box-shadow: 0 8px 24px rgba(79,70,229,.45); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 2px; -webkit-app-region: drag;
+    }
+    .fab b { font-size: 17px; line-height: 1; }
+    .fab small { font-size: 10px; opacity: .9; }
+    .fab:hover { filter: brightness(1.12); }
+    .panel {
+      position: absolute; top: 92px; right: 0; width: 292px; max-height: 300px; overflow-y: auto;
+      background: rgba(28,32,48,.94); color: #fff; border-radius: 14px; padding: 12px;
+      border: 1px solid rgba(255,255,255,.1); box-shadow: 0 12px 36px rgba(0,0,0,.35); display: none;
+    }
+    .panel.open { display: block; }
+    .panel h4 { font-size: 13px; margin-bottom: 9px; display: flex; justify-content: space-between; }
+    .panel h4 button { color: #a9b0c8; -webkit-app-region: no-drag; }
+    .item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 9px; border-radius: 8px; background: rgba(255,255,255,.07); margin-bottom: 6px; }
+    .item .info b { font-size: 12px; display: block; }
+    .item .info small { color: #9aa3bd; font-size: 10px; }
+    .item button { font-size: 11px; padding: 4px 8px; border-radius: 6px; background: rgba(110,231,183,.18); color: #7ee7bb; border: 1px solid rgba(126,231,187,.35); -webkit-app-region: no-drag; }
+    .item button.done { background: rgba(255,255,255,.1); color: #c7cde0; border-color: rgba(255,255,255,.15); }
+    .progress { font-size: 11px; color: #9aa3bd; margin-bottom: 8px; }
+    .empty { font-size: 11px; color: #9aa3bd; text-align: center; padding: 14px; }
+  </style>
+</head>
+<body>
+  <div class="fab" id="fab"><b>✓</b><small>打卡</small></div>
+  <div class="panel" id="panel">
+    <h4>今日日程 <button id="hide">收起 ×</button></h4>
+    <div class="progress" id="progress"></div>
+    <div id="list"></div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    let data = null, expanded = false;
+    function pad(n){return String(n).padStart(2,'0');}
+    function today(){const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+    function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+    function cat(id){return (data.categories||[]).find(c=>c.id===id)||{name:'',color:'#888'};}
+    function parseDate(s){const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d);}
+    function occurs(e,date){
+      const r=e.repeat||{type:'none'};
+      if(!r.type||r.type==='none') return e.date===date;
+      if(date<e.date) return false;
+      if(r.until&&date>r.until) return false;
+      if(Array.isArray(r.excluded)&&r.excluded.includes(date)) return false;
+      const d=parseDate(date);
+      if(r.type==='daily') return true;
+      if(r.type==='weekly') return d.getDay()===parseDate(e.date).getDay();
+      if(r.type==='monthly') return d.getDate()===parseDate(e.date).getDate();
+      if(r.type==='custom') return (r.days||[]).includes(d.getDay());
+      return false;
+    }
+    function checked(e,date){return e.date===date?!!e.checkedIn:!!(e.checkins&&e.checkins[date]);}
+    function expand(date){
+      return (data.events||[]).filter(e=>occurs(e,date)).map(e=>Object.assign({},e,{
+        _date:date,_virtual:e.date!==date,checkedIn:checked(e,date)
+      })).sort((a,b)=>a.startTime.localeCompare(b.startTime));
+    }
+    function render(){
+      if(!data) return;
+      const list = expand(today());
+      const done = list.filter(e=>e.checkedIn).length;
+      $('progress').textContent = '已打卡 ' + done + '/' + list.length;
+      $('list').innerHTML = list.length ? list.map(e=>{
+        const c = cat(e.categoryId);
+        const rp = e.repeat&&e.repeat.type&&e.repeat.type!=='none'?' · 重复':'';
+        return `<div class="item"><div class="info"><b>${esc(e.title)}</b><small style="color:${esc(c.color)}">${esc(c.name)} · ${esc(e.startTime)}${rp}</small></div>
+          <button data-id="${e.id}" data-date="${e._date}" class="${e.checkedIn?'done':''}">${e.checkedIn?'✓':'打卡'}</button></div>`;
+      }).join('') : '<div class="empty">今天还没有日程</div>';
+      $('list').querySelectorAll('button[data-id]').forEach(b=>{
+        b.onclick = async ()=>{
+          const ev = data.events.find(x=>x.id===b.dataset.id);
+          if(!ev) return;
+          const date=b.dataset.date;
+          if(date===ev.date){ev.checkedIn=true;ev.checkedAt=new Date().toISOString();}
+          else {if(!ev.checkins) ev.checkins={}; ev.checkins[date]=new Date().toISOString();}
+          await window.api.saveData(data); render();
+        };
+      });
+    }
+    $('fab').onclick = ()=>{
+      expanded = !expanded;
+      $('panel').classList.toggle('open', expanded);
+      window.api.resizeCheckin(expanded?312:92, expanded?400:92);
+      if(expanded) render();
+    };
+    $('hide').onclick = ()=>{ expanded=false; $('panel').classList.remove('open'); window.api.resizeCheckin(92,92); };
+    window.api.onDataChanged(d=>{ data=d; render(); });
+    (async()=>{ data = await window.api.getData(); if(!Array.isArray(data.groups)) data.groups=[]; render(); })();
+  </script>
+</body>
+</html>

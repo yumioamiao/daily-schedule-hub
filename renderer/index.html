@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>日程中心</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-text"><b>日程中心</b><small>日历 · 待办 · 打卡</small></div>
+      </div>
+      <div class="sidebar-scroll">
+      <div class="mini-cal" id="mini-cal"></div>
+      <!-- 快速录入（侧栏，设置上方） -->
+      <div class="quick-input" id="quick-input">
+        <div class="qi-head" id="qi-head">
+          <span class="qi-title">⚡ 快速录入 <small>一行一条</small></span>
+          <span class="qi-head-right">
+            <button class="qi-help-btn" id="qi-help-btn" title="格式说明">格式</button>
+            <button class="qi-fold-btn" id="qi-fold-btn" title="展开/收起">▴</button>
+          </span>
+        </div>
+        <div class="qi-body" id="qi-body">
+          <textarea id="qi-text" class="qi-text" rows="3" placeholder="每行一条：&#10;日程|标题|日期|时段|分类&#10;待办|标题&#10;打卡|标题|日期|布尔&#10;组合|名称|固定|07:00-07:30 晨跑&#10;SOP|名称|关键词|内容"></textarea>
+          <div class="qi-actions">
+            <button class="primary-btn" id="qi-submit-btn">提交录入</button>
+          </div>
+          <div class="qi-hint" id="qi-hint">类型：日程 / 待办 / 打卡 / 组合 / SOP，字段用 | 分隔</div>
+        </div>
+      </div>
+      </div>
+      <div class="sidebar-foot">
+        <button class="foot-btn" id="settings-btn">设置</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar" id="topbar">
+        <div class="topbar-left">
+          <div class="view-tabs">
+            <div class="primary-switch" id="primary-switch">
+              <button class="active" data-primary="schedule">日程</button>
+              <button data-primary="todo">待办</button>
+              <button data-primary="checkin">打卡</button>
+              <button data-primary="sops">SOP</button>
+            </div>
+            <div class="sub-switch" id="sub-switch">
+              <button class="active" data-view="day" title="日视图 (Ctrl+1)">日</button>
+              <button data-view="week" title="周视图 (Ctrl+2)">周</button>
+              <button data-view="month" title="月视图 (Ctrl+4)">月</button>
+              <button data-view="groups" title="日程组合 (Ctrl+3)">组合</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="schedule-toolbar" id="schedule-toolbar" hidden>
+        <div class="date-nav" id="date-nav">
+          <input type="date" id="date-picker" aria-label="选择日期">
+          <button class="ghost-btn" id="today-btn">今天</button>
+        </div>
+        <span class="date-label" id="date-label"></span>
+        <label class="category-filter" id="category-filter-wrap" title="按分类筛选日程">
+          <span>分类</span>
+          <select id="category-filter"></select>
+          <button class="cat-add-btn" id="add-category-btn" title="添加分类">＋</button>
+        </label>
+        <div class="schedule-toolbar-actions" id="schedule-toolbar-actions"></div>
+      </div>
+      <div class="page-head" id="page-head">
+        <div class="page-head-text"><h1 id="page-title">计划日历</h1><p id="page-subtitle">安排未来几周，也掌握今天要做的事。</p></div>
+        <div class="page-head-actions" id="page-head-actions" hidden></div>
+      </div>
+      <div class="drop-hint" id="drop-hint" hidden>松开鼠标，将组合应用到这一天</div>
+
+      <section class="content" id="content"></section>
+    </main>
+  </div>
+
+  <!-- 日程编辑弹窗 -->
+  <div class="modal-mask" id="event-modal" hidden>
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="event-modal-title">新建日程</h3>
+        <button class="close-btn" data-close="event-modal">×</button>
+      </div>
+      <form id="event-form" class="modal-body">
+        <input type="hidden" id="event-id">
+        <input type="hidden" id="event-source-id">
+        <input type="hidden" id="event-virtual-date">
+        <div class="repeat-banner" id="repeat-banner" hidden>
+          这是重复日程中的一次实例。修改默认应用到整个系列，也可选择「仅改这一天」。
+          <button type="button" id="only-this-btn">仅改这一天</button>
+        </div>
+        <label class="field"><span>标题</span><input id="event-title" required maxlength="60" placeholder="例如：晨跑 5 公里"></label>
+        <label class="field"><span>分类</span><select id="event-category"></select></label>
+        <div class="field-row">
+          <label class="field"><span>日期</span><input type="date" id="event-date" required></label>
+          <label class="field"><span>开始</span><input type="time" id="event-start" required></label>
+          <label class="field"><span>结束</span><input type="time" id="event-end" required></label>
+        </div>
+        <label class="field"><span>备注</span><textarea id="event-note" rows="2" maxlength="300" placeholder="可选"></textarea></label>
+        <button type="button" class="event-more-toggle" id="event-more-toggle">更多设置 ▾</button>
+        <div class="event-more" id="event-more-fields" hidden>
+          <div class="repeat-box">
+            <div class="field-row">
+              <label class="field"><span>重复</span>
+                <select id="event-repeat">
+                  <option value="none">不重复</option>
+                  <option value="daily">每天</option>
+                  <option value="weekly">每周</option>
+                  <option value="monthly">每月</option>
+                  <option value="custom">自定义星期</option>
+                </select>
+              </label>
+              <label class="field"><span>截止日期（可选）</span><input type="date" id="repeat-until"></label>
+            </div>
+            <div class="field" id="repeat-days-field" hidden>
+              <span>选择星期</span>
+              <div class="day-picker" id="repeat-days"></div>
+            </div>
+          </div>
+          <div class="field" id="video-field">
+            <span>视频类型</span>
+            <select id="video-kind">
+              <option value="">不使用视频</option>
+              <option value="url">在线教程链接</option>
+              <option value="file">本地视频文件</option>
+              <option value="audio">本地音频文件</option>
+            </select>
+          </div>
+          <div class="field" id="video-target-field" hidden>
+            <span id="video-target-label">视频地址</span>
+            <div class="input-with-btn">
+              <input id="video-target" placeholder="https://... 或本地路径">
+              <button type="button" class="mini-btn" id="pick-video-btn" hidden>选择文件</button>
+            </div>
+          </div>
+          <label class="switch-row inline-switch"><span><b>加入打卡</b><small>勾选后，这条日程会出现在打卡页，可勾选完成</small></span><input type="checkbox" id="event-need-checkin"></label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="ghost-btn" data-close="event-modal">取消</button>
+          <button type="button" class="danger-btn" id="delete-event-btn" hidden>删除</button>
+          <button type="submit" class="primary-btn">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 分类编辑弹窗 -->
+  <div class="modal-mask" id="category-modal" hidden>
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h3 id="category-modal-title">添加分类</h3>
+        <button class="close-btn" data-close="category-modal">×</button>
+      </div>
+      <form id="category-form" class="modal-body">
+        <input type="hidden" id="category-id">
+        <label class="field"><span>分类名称</span><input id="category-name" required maxlength="20" placeholder="例如：阅读"></label>
+        <div class="field">
+          <span>颜色</span>
+          <div class="color-picker" id="color-picker"></div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="ghost-btn" data-close="category-modal">取消</button>
+          <button type="submit" class="primary-btn">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 分类管理弹窗 -->
+  <div class="modal-mask" id="cat-manage-modal" hidden>
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h3>管理分类</h3>
+        <button class="close-btn" data-close="cat-manage-modal">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="cat-manage-list" class="cat-manage-list"></div>
+        <div class="modal-actions">
+          <button type="button" class="ghost-btn" data-close="cat-manage-modal">关闭</button>
+          <button type="button" class="primary-btn" id="cm-add-btn">＋ 添加分类</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SOP 编辑弹窗 -->
+  <div class="modal-mask" id="sop-modal" hidden>
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="sop-modal-title">新建 SOP</h3>
+        <button class="close-btn" data-close="sop-modal">×</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="sop-id">
+        <label class="field"><span>SOP 名称</span><input id="sop-title" maxlength="40" placeholder="例如：晨间routine / 数据清洗流程"></label>
+        <label class="field"><span>关联关键词</span><input id="sop-keywords" placeholder="逗号、空格或换行分隔，如：肩背, 体态训练, 康复"><small style="color:var(--muted);font-size:11px">日程标题包含任一关键词时，会在该日程上显示胶囊提示</small></label>
+        <label class="field"><span>SOP 内容</span><textarea id="sop-content" rows="8" placeholder="把这个流程的步骤、要点写在这里，鼠标悬浮在日程胶囊上即可查看"></textarea></label>
+        <div class="modal-actions">
+          <button type="button" class="ghost-btn" data-close="sop-modal">取消</button>
+          <button type="button" class="danger-btn" id="delete-sop-btn" hidden>删除</button>
+          <button type="button" class="primary-btn" id="save-sop-btn">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 快速录入格式说明 -->
+  <div class="modal-mask" id="qi-help-modal" hidden>
+    <div class="modal">
+      <div class="modal-head">
+        <h3>快速录入格式</h3>
+        <button class="close-btn" data-close="qi-help-modal">×</button>
+      </div>
+      <div class="modal-body qi-help-body">
+        <p>每行一条，字段之间用竖线 <code>|</code> 分隔。第一个字段是类型，必须是 <b>日程 / 待办 / 打卡 / 组合 / SOP</b> 之一。可一次粘贴多行，提交后逐条录入，未识别的行会提示跳过。</p>
+        <div class="qi-fmt-block">
+          <b>日程</b>
+          <code>日程|标题|日期|开始-结束|分类</code>
+          <span>日期可写 <code>2026-12-23</code>、<code>今天</code>、<code>明天</code>；分类可省略（默认第一个分类）。</span>
+          <code>日程|晨跑|2026-12-23|07:00-07:30|健康</code>
+        </div>
+        <div class="qi-fmt-block">
+          <b>待办</b>
+          <code>待办|标题</code>
+          <span>待办没有分类；不需要日期，未勾选的会自动顺延到下一天。</span>
+          <code>待办|回邮件</code>
+        </div>
+        <div class="qi-fmt-block">
+          <b>打卡</b>
+          <code>打卡|标题|日期|类型|目标|单位</code>
+          <span>类型为 <code>数值</code> 或 <code>布尔</code>（默认布尔）；数值型再填目标与单位，布尔型可省略后两项。默认每天重复。</span>
+          <code>打卡|喝水|今天|数值|8|杯</code>
+          <code>打卡|冥想|明天|布尔</code>
+        </div>
+        <div class="qi-fmt-block">
+          <b>组合</b>
+          <code>组合|名称|模式|项目1;项目2;…</code>
+          <span>模式为 <code>固定</code>（每项写 <code>开始-结束 标题</code>）或 <code>顺序</code>（每项写 <code>标题:分钟</code>，拖到时间线才定时）。</span>
+          <code>组合|晨间流程|固定|07:00-07:30 晨跑;07:30-08:00 早餐</code>
+          <code>组合|训练|顺序|热身:10;主练:30;拉伸:10</code>
+        </div>
+        <div class="qi-fmt-block">
+          <b>SOP</b>
+          <code>SOP|名称|关键词1,关键词2|内容</code>
+          <span>关键词用逗号分隔；内容里若需换行用 <code>\n</code> 表示。</span>
+          <code>SOP|晨间流程|晨间,起床|先喝水\n再拉伸5分钟</code>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="primary-btn" data-close="qi-help-modal">知道了</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 组合编辑弹窗 -->
+  <div class="modal-mask" id="group-modal" hidden>
+    <div class="modal modal-xl">
+      <div class="modal-head">
+        <h3 id="group-modal-title">新建日程组合</h3>
+        <button class="close-btn" data-close="group-modal">×</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="group-id">
+        <label class="field"><span>组合名称</span><input id="group-name" maxlength="30" placeholder="例如：晨间流程"></label>
+        <div class="group-mode-row">
+          <label class="field"><span>排布方式</span>
+            <select id="group-mode">
+              <option value="fixed">固定时间点（每项填具体开始/结束时间）</option>
+              <option value="flow">按时长与顺序（拖到时间线的位置即为起点）</option>
+            </select>
+          </label>
+          <div class="flow-tip" id="flow-tip" hidden>起点由你<br>拖放的位置<br>自动决定</div>
+        </div>
+        <div class="group-items-head">
+          <span id="group-items-title">包含日程（固定时间点）</span>
+          <button type="button" class="mini-btn" id="add-group-item-btn">＋ 添加一项</button>
+        </div>
+        <div class="group-item-head" id="group-item-head">
+          <span>开始</span><span>日程名称</span><span>结束</span><span>分类</span><span>并行</span><span>媒体</span><span></span>
+        </div>
+        <div class="group-items" id="group-items"></div>
+        <div class="modal-actions">
+          <button type="button" class="ghost-btn" data-close="group-modal">取消</button>
+          <button type="button" class="danger-btn" id="delete-group-btn" hidden>删除组合</button>
+          <button type="button" class="primary-btn" id="save-group-btn">保存组合</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 组合内新建分类弹窗 -->
+  <div class="modal-mask" id="newcat-modal" hidden>
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h3>新建分类</h3>
+        <button class="close-btn" data-close="newcat-modal">×</button>
+      </div>
+      <div class="modal-body">
+        <label class="field"><span>分类名称</span><input id="newcat-name" maxlength="20" placeholder="例如：语言"></label>
+        <div class="field">
+          <span>颜色</span>
+          <div class="color-picker" id="newcat-colors"></div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="ghost-btn" data-close="newcat-modal">取消</button>
+          <button type="button" class="primary-btn" id="save-newcat-btn">添加</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 媒体关联弹窗（组合条目 / 日程共用） -->
+  <div class="modal-mask" id="media-modal" hidden>
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h3>关联视频 / 音频 / 链接</h3>
+        <button class="close-btn" data-close="media-modal">×</button>
+      </div>
+      <div class="modal-body">
+        <label class="field"><span>类型</span>
+          <select id="media-kind">
+            <option value="">不使用</option>
+            <option value="url">在线链接</option>
+            <option value="file">本地视频</option>
+            <option value="audio">本地音频</option>
+          </select>
+        </label>
+        <div class="field" id="media-target-field" hidden>
+          <span id="media-target-label">链接地址</span>
+          <div class="input-with-btn">
+            <input id="media-target" placeholder="https://...">
+            <button type="button" class="mini-btn" id="pick-media-btn" hidden>选择文件</button>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="ghost-btn" data-close="media-modal">取消</button>
+          <button type="button" class="primary-btn" id="save-media-btn">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 批量应用弹窗 -->
+  <div class="modal-mask" id="apply-modal" hidden>
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h3>批量应用组合</h3>
+        <button class="close-btn" data-close="apply-modal">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="apply-group-name" id="apply-group-name"></div>
+        <label class="field" id="apply-time-field" hidden><span>每天起始时间（按时长顺序排列）</span><input type="time" id="apply-time" value="08:00"></label>
+        <label class="field"><span>开始日期</span><input type="date" id="apply-start"></label>
+        <label class="field"><span>持续天数</span><input type="number" id="apply-days" min="1" max="365" value="30"></label>
+        <label class="field"><span>应用规律</span>
+          <select id="apply-pattern">
+            <option value="daily">每天</option>
+            <option value="weekdays">每个工作日（周一至周五）</option>
+            <option value="weekly">每周同一天</option>
+            <option value="monthly">每月同一日</option>
+            <option value="custom">自定义星期</option>
+          </select>
+        </label>
+        <div class="field" id="apply-days-field" hidden>
+          <span>选择星期</span>
+          <div class="day-picker" id="apply-days-picker"></div>
+        </div>
+        <div class="apply-summary" id="apply-summary"></div>
+        <div class="modal-actions">
+          <button type="button" class="ghost-btn" data-close="apply-modal">取消</button>
+          <button type="button" class="primary-btn" id="confirm-apply-btn">应用</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TXT 组合导入弹窗 -->
+  <div class="modal-mask" id="import-modal" hidden>
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h3>从 TXT 导入日程组合</h3>
+        <button class="close-btn" data-close="import-modal">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="import-format">
+          <b>每行一项，格式：</b><code>09:00-09:40 晨跑 [锻炼]</code><br>
+          组合名可写在首行 <code># 晨间流程</code> 或 <code>组合名称：晨间流程</code>；分类可省略，也可用 <code>[锻炼]</code> / <code>| 锻炼</code> / <code>@锻炼</code>。没有结束时间时默认 30 分钟。
+        </div>
+        <div class="field">
+          <span>粘贴 TXT 内容</span>
+          <textarea id="import-text" rows="9" placeholder="# 晨间流程&#10;09:00-09:40 晨跑 [锻炼]&#10;09:50-10:20 早餐 [琐碎事件]&#10;14:00 阅读 [爱好]"></textarea>
+        </div>
+        <div class="field-row import-row">
+          <label class="field"><span>组合名称（留空取首行）</span><input id="import-name" maxlength="30" placeholder="例如：晨间流程"></label>
+        </div>
+        <div class="import-toolbar">
+          <button type="button" class="ghost-btn" id="pick-txt-btn">📂 选择 TXT 文件</button>
+          <span id="import-file-name" class="import-file-name"></span>
+        </div>
+        <div class="import-preview" id="import-preview"></div>
+        <div class="modal-actions">
+          <button type="button" class="ghost-btn" data-close="import-modal">取消</button>
+          <button type="button" class="primary-btn" id="confirm-import-btn">导入为组合</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 待办编辑弹窗 -->
+  <div class="modal-mask" id="todo-modal" hidden>
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h3 id="todo-modal-title">添加待办</h3>
+        <button class="close-btn" data-close="todo-modal">×</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="todo-id">
+        <label class="field"><span>待办内容</span><input id="todo-title" maxlength="80" placeholder="例如：回邮件 / 买牛奶"></label>
+        <label class="field"><span>备注</span><textarea id="todo-note" rows="2" maxlength="200" placeholder="可选"></textarea></label>
+        <div class="modal-actions">
+          <button type="button" class="ghost-btn" data-close="todo-modal">取消</button>
+          <button type="button" class="danger-btn" id="delete-todo-btn" hidden>删除</button>
+          <button type="button" class="primary-btn" id="save-todo-btn">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 单独打卡项弹窗 -->
+  <div class="modal-mask" id="ci-modal" hidden>
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h3 id="ci-modal-title">添加打卡项</h3>
+        <button class="close-btn" data-close="ci-modal">×</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="ci-id">
+        <label class="field"><span>名称</span><input id="ci-title" maxlength="40" placeholder="例如：喝八杯水 / 冥想 10 分钟"></label>
+        <label class="field"><span>打卡类型</span>
+          <select id="ci-type">
+            <option value="boolean">是否完成型（勾选打卡，如：冥想）</option>
+            <option value="numeric">数值型（记录数量，达标算完成，如：喝水 8 杯）</option>
+          </select>
+        </label>
+        <div class="field-row ci-numeric-fields" id="ci-numeric-fields" hidden>
+          <label class="field"><span>单位</span><input id="ci-unit" maxlength="8" placeholder="杯 / 分钟 / 页"></label>
+          <label class="field"><span>目标值</span><input type="number" id="ci-target" min="0" step="any" placeholder="8"></label>
+          <label class="field"><span>达标方向</span>
+            <select id="ci-target-type">
+              <option value="atLeast">≥ 至少（越多越好）</option>
+              <option value="atMost">≤ 至多（越少越好）</option>
+            </select>
+          </label>
+        </div>
+        <label class="field" id="ci-numeric-hint" hidden><span>每次调整步长</span><input type="number" id="ci-step" min="1" value="1"></label>
+        <div class="field-row">
+          <label class="field"><span>起始日期</span><input type="date" id="ci-date"></label>
+          <label class="field"><span>重复</span>
+            <select id="ci-repeat">
+              <option value="none">仅这一天</option>
+              <option value="daily">每天</option>
+              <option value="weekly">每周</option>
+              <option value="monthly">每月</option>
+              <option value="custom">自定义星期</option>
+            </select>
+          </label>
+        </div>
+        <div class="field" id="ci-days-field" hidden>
+          <span>选择星期</span>
+          <div class="day-picker" id="ci-days"></div>
+        </div>
+        <label class="field"><span>截止日期（可选）</span><input type="date" id="ci-until"></label>
+        <div class="field">
+          <span>关联视频 / 网页 / 音频</span>
+          <select id="ci-video-kind">
+            <option value="">不使用</option>
+            <option value="url">在线教程链接</option>
+            <option value="file">本地视频文件</option>
+            <option value="audio">本地音频文件</option>
+          </select>
+        </div>
+        <div class="field" id="ci-video-target-field" hidden>
+          <span id="ci-video-target-label">视频地址</span>
+          <div class="input-with-btn">
+            <input id="ci-video-target" placeholder="https://... 或本地路径">
+            <button type="button" class="mini-btn" id="pick-ci-video-btn" hidden>选择文件</button>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="ghost-btn" data-close="ci-modal">取消</button>
+          <button type="button" class="danger-btn" id="delete-ci-btn" hidden>删除</button>
+          <button type="button" class="primary-btn" id="save-ci-btn">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 打卡弹窗 -->
+  <div class="modal-mask" id="checkin-modal" hidden>
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h3>打卡</h3>
+        <button class="close-btn" data-close="checkin-modal">×</button>
+      </div>
+      <div class="modal-body" id="checkin-body"></div>
+    </div>
+  </div>
+
+  <!-- 习惯总结弹窗（参考 uhabits 单个习惯详情） -->
+  <div class="modal-mask" id="habit-detail-modal" hidden>
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h3 id="habit-detail-title">习惯总结</h3>
+        <button class="close-btn" data-close="habit-detail-modal">×</button>
+      </div>
+      <div class="modal-body" id="habit-detail-body"></div>
+    </div>
+  </div>
+
+  <!-- 设置弹窗 -->
+  <div class="modal-mask" id="settings-modal" hidden>
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h3>设置</h3>
+        <button class="close-btn" data-close="settings-modal">×</button>
+      </div>
+      <div class="modal-body">
+        <label class="switch-row"><span><b>桌面透明卡片</b><small>在桌面置顶显示当日日程</small></span><input type="checkbox" id="set-widget"></label>
+        <label class="field" style="margin-top:12px"><span>桌面卡片样式</span>
+          <select id="set-widget-style">
+            <option value="standard">标准版（深色清单）</option>
+            <option value="compact">凝练版（纸感时间卡）</option>
+          </select>
+        </label>
+        <label class="switch-row"><span><b>桌面打卡按钮</b><small>桌面常驻小按钮，快速打卡</small></span><input type="checkbox" id="set-checkin-btn"></label>
+        <label class="field" style="margin-top:12px"><span>日程开始铃声</span>
+          <div style="display:flex;gap:8px;align-items:center">
+            <select id="set-start-sound" style="flex:1"></select>
+            <button type="button" class="ghost-btn" id="set-start-sound-test">试听</button>
+            <button type="button" class="ghost-btn" id="set-start-sound-pick">自定义…</button>
+          </div>
+          <small style="color:var(--muted);font-size:12px">日程开始时响一次并弹出 Windows 通知；结束时弹出完成/延时提醒</small>
+        </label>
+        <label class="switch-row"><span><b>到点自动打开视频</b><small>日程开始时自动打开教程或本地视频</small></span><input type="checkbox" id="set-auto-video"></label>
+        <label class="switch-row"><span><b>提前打开视频（分钟）</b><small>0 表示准点打开</small></span><input type="number" id="set-lead" min="0" max="60" style="width:70px"></label>
+        <div class="modal-actions">
+          <button type="button" class="ghost-btn" data-close="settings-modal">关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 直接打开 HTML 时的启动引导 -->
+  <div class="no-api-notice" id="no-api-notice" hidden>
+    <div class="notice-card">
+      <div class="notice-icon">◇</div>
+      <h2>请从桌面应用入口启动</h2>
+      <p>这个页面是日程中心的内置界面。直接在浏览器或预览面板里打开 HTML 文件时，按钮不会有响应，因为桌面能力（本地数据、打卡按钮、透明卡片）需要通过应用入口加载。</p>
+      <ol>
+        <li>回到项目文件夹，双击 <code>启动日程中心.bat</code>（或 <code>start.bat</code>）</li>
+        <li>程序启动后会自动打开「日程中心」窗口，所有功能在这里使用</li>
+        <li>关闭窗口后可从系统托盘图标重新打开，退出请在托盘菜单选择「退出」</li>
+      </ol>
+      <p class="notice-foot">TXT 组合导入：进入「组合」页 → 点「导入 TXT」。</p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

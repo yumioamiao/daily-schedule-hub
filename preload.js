@@ -1,0 +1,31 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('api', {
+  getData: () => ipcRenderer.invoke('data:get'),
+  saveData: (data) => ipcRenderer.invoke('data:save', data),
+  openVideo: (target, kind) => ipcRenderer.invoke('video:open', target, kind),
+  getSoundOptions: () => ipcRenderer.invoke('sound:options'),
+  previewSound: (setting) => ipcRenderer.invoke('sound:preview', setting),
+  onSoundPlay: (callback) => ipcRenderer.on('sound:play', (event, src) => callback(src)),
+  pickVideo: () => ipcRenderer.invoke('video:pick'),
+  pickMedia: () => ipcRenderer.invoke('media:pick'),
+  pickTxt: () => ipcRenderer.invoke('file:readTxt'),
+  showWidget: () => ipcRenderer.invoke('widget:show'),
+  hideWidget: () => ipcRenderer.invoke('widget:hide'),
+  showCheckinButton: () => ipcRenderer.invoke('checkin-button:show'),
+  hideCheckinButton: () => ipcRenderer.invoke('checkin-button:hide'),
+  minimize: () => ipcRenderer.invoke('window:minimize'),
+  closeWidget: () => ipcRenderer.invoke('widget:close'),
+  closeCheckinButton: () => ipcRenderer.invoke('checkin-button:close'),
+  resizeCheckin: (w, h) => ipcRenderer.invoke('checkin:resize', w, h),
+  resizeWidget: (w, h) => ipcRenderer.invoke('widget:resize', w, h),
+  onDataChanged: (callback) => ipcRenderer.on('data:changed', (event, data) => callback(data)),
+  onVideoOpened: (callback) => ipcRenderer.on('video:opened', (event, payload) => callback(payload)),
+  onReminderData: (callback) => ipcRenderer.on('reminder:data', (event, payload) => callback(payload)),
+  closeReminder: () => ipcRenderer.invoke('reminder:close'),
+  completeReminder: () => ipcRenderer.invoke('reminder:complete'),
+  snoozeReminder: (minutes) => ipcRenderer.invoke('reminder:snooze', minutes),
+  onNotice: (callback) => ipcRenderer.on('notice', (event, text) => callback(text)),
+  openReminderVideo: (target, kind) => ipcRenderer.invoke('video:open', target, kind),
+  showMainWindow: () => ipcRenderer.invoke('main:show')
+});

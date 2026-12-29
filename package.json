@@ -1,0 +1,12 @@
+{
+  "name": "daily-schedule-hub",
+  "version": "1.0.0",
+  "description": "本地日程中心：总览/分类日程、冲突提示、智能推荐、锻炼视频与打卡、桌面透明卡片",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron . --no-sandbox --disable-gpu --disable-software-rasterizer --disable-dev-shm-usage"
+  },
+  "devDependencies": {
+    "electron": "^30.0.0"
+  }
+}
